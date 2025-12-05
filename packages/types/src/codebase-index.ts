@@ -18,6 +18,12 @@ export const CODEBASE_INDEX_DEFAULTS = {
  * CodebaseIndexConfig
  */
 
+/**
+ * Authentication type for OpenAI-compatible providers
+ */
+export const openAiCompatibleAuthTypeSchema = z.enum(["api-key", "azure-entra"])
+export type OpenAiCompatibleAuthType = z.infer<typeof openAiCompatibleAuthTypeSchema>
+
 export const codebaseIndexConfigSchema = z.object({
 	codebaseIndexEnabled: z.boolean().optional(),
 	codebaseIndexQdrantUrl: z.string().optional(),
@@ -45,6 +51,11 @@ export const codebaseIndexConfigSchema = z.object({
 	// OpenAI Compatible specific fields
 	codebaseIndexOpenAiCompatibleBaseUrl: z.string().optional(),
 	codebaseIndexOpenAiCompatibleModelDimension: z.number().optional(),
+	// OpenAI Compatible auth type: "api-key" (default) or "azure-entra" for Azure AD/MSAL authentication
+	codebaseIndexOpenAiCompatibleAuthType: openAiCompatibleAuthTypeSchema.optional(),
+	// Azure Entra ID (Azure AD) settings for OpenAI-compatible provider
+	codebaseIndexOpenAiCompatibleAzureTenantId: z.string().optional(),
+	codebaseIndexOpenAiCompatibleAzureClientId: z.string().optional(),
 	// Bedrock specific fields
 	codebaseIndexBedrockRegion: z.string().optional(),
 	codebaseIndexBedrockProfile: z.string().optional(),

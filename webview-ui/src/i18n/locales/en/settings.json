@@ -173,9 +173,21 @@
 			"openRouterApiKeyRequired": "OpenRouter API key is required",
 			"ollamaBaseUrlRequired": "Ollama base URL is required",
 			"baseUrlRequired": "Base URL is required",
-			"modelDimensionMinValue": "Model dimension must be greater than 0"
+			"modelDimensionMinValue": "Model dimension must be greater than 0",
+			"azureTenantIdRequired": "Azure Tenant ID is required for Entra ID authentication",
+			"azureClientIdRequired": "Azure Client ID is required for Entra ID authentication"
 		},
-		"optional": "optional"
+		"optional": "optional",
+		"openAiCompatibleAuthTypeLabel": "Authentication Type",
+		"openAiCompatibleAuthTypeDescription": "Choose how to authenticate with the API. Use API Key for standard authentication, or Azure Entra ID for Azure AD token-based authentication using your Windows credential.",
+		"authTypeApiKey": "API Key",
+		"authTypeAzureEntra": "Azure Entra ID (Azure AD)",
+		"azureEntraDescription": "Azure Entra ID authentication uses MSAL to obtain tokens from your Windows credential. You'll need to provide your Azure AD Tenant ID and a Client ID for an app registration configured for your Azure OpenAI resource.",
+		"azureTenantIdLabel": "Azure Tenant ID",
+		"azureTenantIdPlaceholder": "Enter your Azure AD Tenant ID (e.g., xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx)",
+		"azureClientIdLabel": "Azure Client ID",
+		"azureClientIdPlaceholder": "Enter your Azure App Registration Client ID",
+		"azureClientIdDescription": "The Client ID from an Azure App Registration with permissions to access your Azure OpenAI resource."
 	},
 	"autoApprove": {
 		"description": "Run these actions without asking for permission. Only enable for actions you fully trust and if you understand the security risks.",
@@ -243,6 +255,10 @@
 		"updateTodoList": {
 			"label": "Todo",
 			"description": "Automatically update the to-do list without requiring approval"
+		},
+		"codebaseSearch": {
+			"label": "Search",
+			"description": "Automatically search the codebase index without requiring approval. Note: Only applies when codebase indexing is enabled"
 		},
 		"apiRequestLimit": {
 			"title": "Max Count",

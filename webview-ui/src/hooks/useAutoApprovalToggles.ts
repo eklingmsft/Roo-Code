@@ -17,6 +17,7 @@ export function useAutoApprovalToggles() {
 		alwaysApproveResubmit,
 		alwaysAllowFollowupQuestions,
 		alwaysAllowUpdateTodoList,
+		alwaysAllowCodebaseSearch,
 	} = useExtensionState()
 
 	const toggles = useMemo(
@@ -31,6 +32,7 @@ export function useAutoApprovalToggles() {
 			alwaysApproveResubmit,
 			alwaysAllowFollowupQuestions,
 			alwaysAllowUpdateTodoList,
+			alwaysAllowCodebaseSearch,
 		}),
 		[
 			alwaysAllowReadOnly,
@@ -43,6 +45,7 @@ export function useAutoApprovalToggles() {
 			alwaysApproveResubmit,
 			alwaysAllowFollowupQuestions,
 			alwaysAllowUpdateTodoList,
+			alwaysAllowCodebaseSearch,
 		],
 	)
 

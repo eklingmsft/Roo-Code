@@ -180,6 +180,7 @@ describe("SettingsView - Change Detection Fix", () => {
 		profileThresholds: {},
 		alwaysAllowFollowupQuestions: false,
 		alwaysAllowUpdateTodoList: false,
+		alwaysAllowCodebaseSearch: false,
 		followupAutoApproveTimeoutMs: undefined,
 		includeDiagnosticMessages: false,
 		maxDiagnosticMessages: 50,

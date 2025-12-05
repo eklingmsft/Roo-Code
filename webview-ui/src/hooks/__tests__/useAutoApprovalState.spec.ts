@@ -15,6 +15,7 @@ describe("useAutoApprovalState", () => {
 				alwaysApproveResubmit: false,
 				alwaysAllowFollowupQuestions: false,
 				alwaysAllowUpdateTodoList: false,
+				alwaysAllowCodebaseSearch: false,
 			}
 
 			const { result } = renderHook(() => useAutoApprovalState(toggles, true))
@@ -34,6 +35,7 @@ describe("useAutoApprovalState", () => {
 				alwaysApproveResubmit: undefined,
 				alwaysAllowFollowupQuestions: undefined,
 				alwaysAllowUpdateTodoList: undefined,
+				alwaysAllowCodebaseSearch: undefined,
 			}
 
 			const { result } = renderHook(() => useAutoApprovalState(toggles, true))
@@ -53,6 +55,7 @@ describe("useAutoApprovalState", () => {
 				alwaysApproveResubmit: false,
 				alwaysAllowFollowupQuestions: false,
 				alwaysAllowUpdateTodoList: false,
+				alwaysAllowCodebaseSearch: false,
 			}
 
 			const { result } = renderHook(() => useAutoApprovalState(toggles, true))
@@ -72,6 +75,7 @@ describe("useAutoApprovalState", () => {
 				alwaysApproveResubmit: false,
 				alwaysAllowFollowupQuestions: false,
 				alwaysAllowUpdateTodoList: false,
+				alwaysAllowCodebaseSearch: false,
 			}
 
 			const { result } = renderHook(() => useAutoApprovalState(toggles, true))
@@ -91,6 +95,7 @@ describe("useAutoApprovalState", () => {
 				alwaysApproveResubmit: true,
 				alwaysAllowFollowupQuestions: true,
 				alwaysAllowUpdateTodoList: true,
+				alwaysAllowCodebaseSearch: true,
 			}
 
 			const { result } = renderHook(() => useAutoApprovalState(toggles, true))
@@ -136,6 +141,7 @@ describe("useAutoApprovalState", () => {
 				alwaysApproveResubmit: false,
 				alwaysAllowFollowupQuestions: false,
 				alwaysAllowUpdateTodoList: false,
+				alwaysAllowCodebaseSearch: false,
 			}
 
 			const { result } = renderHook(() => useAutoApprovalState(toggles, true))

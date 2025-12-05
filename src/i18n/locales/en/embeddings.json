@@ -45,12 +45,17 @@
 		"invalidModel": "Invalid model. Please check your model configuration.",
 		"invalidResponse": "Invalid response from embedder service. Please check your configuration.",
 		"apiKeyRequired": "API key is required for this embedder",
-		"baseUrlRequired": "Base URL is required for this embedder"
+		"baseUrlRequired": "Base URL is required for this embedder",
+		"azureTenantIdRequired": "Azure Tenant ID is required for Azure Entra ID authentication",
+		"azureClientIdRequired": "Azure Client ID is required for Azure Entra ID authentication",
+		"azureCredentialNotInitialized": "Azure credential not initialized. Please check your Azure Entra ID configuration.",
+		"azureTokenAcquisitionFailed": "Failed to acquire Azure access token. Please check your Azure Entra ID configuration."
 	},
 	"serviceFactory": {
 		"openAiConfigMissing": "OpenAI configuration missing for embedder creation",
 		"ollamaConfigMissing": "Ollama configuration missing for embedder creation",
 		"openAiCompatibleConfigMissing": "OpenAI Compatible configuration missing for embedder creation",
+		"openAiCompatibleAzureConfigMissing": "OpenAI Compatible Azure Entra ID configuration missing. Please provide Tenant ID and Client ID.",
 		"geminiConfigMissing": "Gemini configuration missing for embedder creation",
 		"mistralConfigMissing": "Mistral configuration missing for embedder creation",
 		"openRouterConfigMissing": "OpenRouter configuration missing for embedder creation",

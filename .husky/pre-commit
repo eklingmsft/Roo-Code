@@ -5,22 +5,19 @@ if [ "$branch" = "main" ]; then
   exit 1
 fi
 
-# Detect if running on Windows and use pnpm.cmd, otherwise use pnpm.
-if [ "$OS" = "Windows_NT" ]; then
-  pnpm_cmd="pnpm.cmd"
+# Detect pnpm command - prefer pnpm directly, fall back to npx pnpm
+if command -v pnpm >/dev/null 2>&1; then
+  pnpm_cmd="pnpm"
 else
-  if command -v pnpm >/dev/null 2>&1; then
-    pnpm_cmd="pnpm"
-  else
-    pnpm_cmd="npx pnpm"
-  fi
+  pnpm_cmd="npx pnpm"
 fi
 
-# Detect if running on Windows and use npx.cmd, otherwise use npx.
-if [ "$OS" = "Windows_NT" ]; then
-  npx_cmd="npx.cmd"
-else
+# Detect npx command - prefer npx directly
+if command -v npx >/dev/null 2>&1; then
   npx_cmd="npx"
+else
+  echo "npx not found in PATH"
+  exit 1
 fi
 
 $npx_cmd lint-staged

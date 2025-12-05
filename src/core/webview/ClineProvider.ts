@@ -1850,6 +1850,7 @@ export class ClineProvider
 			alwaysAllowModeSwitch,
 			alwaysAllowSubtasks,
 			alwaysAllowUpdateTodoList,
+			alwaysAllowCodebaseSearch,
 			allowedMaxRequests,
 			allowedMaxCost,
 			autoCondenseContext,
@@ -1981,6 +1982,7 @@ export class ClineProvider
 			alwaysAllowModeSwitch: alwaysAllowModeSwitch ?? false,
 			alwaysAllowSubtasks: alwaysAllowSubtasks ?? false,
 			alwaysAllowUpdateTodoList: alwaysAllowUpdateTodoList ?? false,
+			alwaysAllowCodebaseSearch: alwaysAllowCodebaseSearch ?? false,
 			isBrowserSessionActive,
 			allowedMaxRequests,
 			allowedMaxCost,
@@ -2075,6 +2077,11 @@ export class ClineProvider
 				codebaseIndexEmbedderModelId: codebaseIndexConfig?.codebaseIndexEmbedderModelId ?? "",
 				codebaseIndexEmbedderModelDimension: codebaseIndexConfig?.codebaseIndexEmbedderModelDimension ?? 1536,
 				codebaseIndexOpenAiCompatibleBaseUrl: codebaseIndexConfig?.codebaseIndexOpenAiCompatibleBaseUrl,
+				codebaseIndexOpenAiCompatibleAuthType: codebaseIndexConfig?.codebaseIndexOpenAiCompatibleAuthType,
+				codebaseIndexOpenAiCompatibleAzureTenantId:
+					codebaseIndexConfig?.codebaseIndexOpenAiCompatibleAzureTenantId,
+				codebaseIndexOpenAiCompatibleAzureClientId:
+					codebaseIndexConfig?.codebaseIndexOpenAiCompatibleAzureClientId,
 				codebaseIndexSearchMaxResults: codebaseIndexConfig?.codebaseIndexSearchMaxResults,
 				codebaseIndexSearchMinScore: codebaseIndexConfig?.codebaseIndexSearchMinScore,
 				codebaseIndexBedrockRegion: codebaseIndexConfig?.codebaseIndexBedrockRegion,
@@ -2221,6 +2228,7 @@ export class ClineProvider
 			alwaysAllowSubtasks: stateValues.alwaysAllowSubtasks ?? false,
 			alwaysAllowFollowupQuestions: stateValues.alwaysAllowFollowupQuestions ?? false,
 			alwaysAllowUpdateTodoList: stateValues.alwaysAllowUpdateTodoList ?? false,
+			alwaysAllowCodebaseSearch: stateValues.alwaysAllowCodebaseSearch ?? false,
 			isBrowserSessionActive,
 			followupAutoApproveTimeoutMs: stateValues.followupAutoApproveTimeoutMs ?? 60000,
 			diagnosticsEnabled: stateValues.diagnosticsEnabled ?? true,
@@ -2307,6 +2315,12 @@ export class ClineProvider
 					stateValues.codebaseIndexConfig?.codebaseIndexEmbedderModelDimension,
 				codebaseIndexOpenAiCompatibleBaseUrl:
 					stateValues.codebaseIndexConfig?.codebaseIndexOpenAiCompatibleBaseUrl,
+				codebaseIndexOpenAiCompatibleAuthType:
+					stateValues.codebaseIndexConfig?.codebaseIndexOpenAiCompatibleAuthType,
+				codebaseIndexOpenAiCompatibleAzureTenantId:
+					stateValues.codebaseIndexConfig?.codebaseIndexOpenAiCompatibleAzureTenantId,
+				codebaseIndexOpenAiCompatibleAzureClientId:
+					stateValues.codebaseIndexConfig?.codebaseIndexOpenAiCompatibleAzureClientId,
 				codebaseIndexSearchMaxResults: stateValues.codebaseIndexConfig?.codebaseIndexSearchMaxResults,
 				codebaseIndexSearchMinScore: stateValues.codebaseIndexConfig?.codebaseIndexSearchMinScore,
 				codebaseIndexBedrockRegion: stateValues.codebaseIndexConfig?.codebaseIndexBedrockRegion,

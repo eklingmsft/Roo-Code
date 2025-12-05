@@ -2364,6 +2364,9 @@ export const webviewMessageHandler = async (
 					codebaseIndexEmbedderModelId: settings.codebaseIndexEmbedderModelId,
 					codebaseIndexEmbedderModelDimension: settings.codebaseIndexEmbedderModelDimension, // Generic dimension
 					codebaseIndexOpenAiCompatibleBaseUrl: settings.codebaseIndexOpenAiCompatibleBaseUrl,
+					codebaseIndexOpenAiCompatibleAuthType: settings.codebaseIndexOpenAiCompatibleAuthType,
+					codebaseIndexOpenAiCompatibleAzureTenantId: settings.codebaseIndexOpenAiCompatibleAzureTenantId,
+					codebaseIndexOpenAiCompatibleAzureClientId: settings.codebaseIndexOpenAiCompatibleAzureClientId,
 					codebaseIndexBedrockRegion: settings.codebaseIndexBedrockRegion,
 					codebaseIndexBedrockProfile: settings.codebaseIndexBedrockProfile,
 					codebaseIndexSearchMaxResults: settings.codebaseIndexSearchMaxResults,

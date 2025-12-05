@@ -11,6 +11,7 @@ interface AutoApprovalToggles {
 	alwaysApproveResubmit?: boolean
 	alwaysAllowFollowupQuestions?: boolean
 	alwaysAllowUpdateTodoList?: boolean
+	alwaysAllowCodebaseSearch?: boolean
 }
 
 export function useAutoApprovalState(toggles: AutoApprovalToggles, autoApprovalEnabled?: boolean) {

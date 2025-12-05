@@ -7,7 +7,7 @@ import { isWriteToolAction, isReadOnlyToolAction } from "./tools"
 import { isMcpToolAlwaysAllowed } from "./mcp"
 import { getCommandDecision } from "./commands"
 
-// We have 10 different actions that can be auto-approved.
+// We have 11 different actions that can be auto-approved.
 export type AutoApprovalState =
 	| "alwaysAllowReadOnly"
 	| "alwaysAllowWrite"
@@ -19,6 +19,7 @@ export type AutoApprovalState =
 	| "alwaysAllowExecute"
 	| "alwaysAllowFollowupQuestions"
 	| "alwaysAllowUpdateTodoList"
+	| "alwaysAllowCodebaseSearch"
 
 // Some of these actions have additional settings associated with them.
 export type AutoApprovalStateOptions =
@@ -145,6 +146,10 @@ export async function checkAutoApproval({
 
 		if (tool.tool === "updateTodoList") {
 			return state.alwaysAllowUpdateTodoList === true ? { decision: "approve" } : { decision: "ask" }
+		}
+
+		if (tool.tool === "codebaseSearch") {
+			return state.alwaysAllowCodebaseSearch === true ? { decision: "approve" } : { decision: "ask" }
 		}
 
 		if (tool?.tool === "fetchInstructions") {

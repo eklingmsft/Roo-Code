@@ -58,12 +58,30 @@ export class CodeIndexServiceFactory {
 				ollamaModelId: config.modelId,
 			})
 		} else if (provider === "openai-compatible") {
-			if (!config.openAiCompatibleOptions?.baseUrl || !config.openAiCompatibleOptions?.apiKey) {
+			if (!config.openAiCompatibleOptions?.baseUrl) {
 				throw new Error(t("embeddings:serviceFactory.openAiCompatibleConfigMissing"))
 			}
+
+			const authType = config.openAiCompatibleOptions.authType || "api-key"
+
+			if (authType === "api-key" && !config.openAiCompatibleOptions.apiKey) {
+				throw new Error(t("embeddings:serviceFactory.openAiCompatibleConfigMissing"))
+			}
+
+			if (authType === "azure-entra") {
+				if (!config.openAiCompatibleOptions.azureTenantId || !config.openAiCompatibleOptions.azureClientId) {
+					throw new Error(t("embeddings:serviceFactory.openAiCompatibleAzureConfigMissing"))
+				}
+			}
+
 			return new OpenAICompatibleEmbedder(
 				config.openAiCompatibleOptions.baseUrl,
-				config.openAiCompatibleOptions.apiKey,
+				{
+					authType: authType,
+					apiKey: config.openAiCompatibleOptions.apiKey,
+					azureTenantId: config.openAiCompatibleOptions.azureTenantId,
+					azureClientId: config.openAiCompatibleOptions.azureClientId,
+				},
 				config.modelId,
 			)
 		} else if (provider === "gemini") {

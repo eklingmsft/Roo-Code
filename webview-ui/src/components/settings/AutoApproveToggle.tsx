@@ -16,6 +16,7 @@ type AutoApproveToggles = Pick<
 	| "alwaysAllowExecute"
 	| "alwaysAllowFollowupQuestions"
 	| "alwaysAllowUpdateTodoList"
+	| "alwaysAllowCodebaseSearch"
 >
 
 export type AutoApproveSetting = keyof AutoApproveToggles
@@ -98,6 +99,13 @@ export const autoApproveSettingsConfig: Record<AutoApproveSetting, AutoApproveCo
 		descriptionKey: "settings:autoApprove.updateTodoList.description",
 		icon: "checklist",
 		testId: "always-allow-update-todo-list-toggle",
+	},
+	alwaysAllowCodebaseSearch: {
+		key: "alwaysAllowCodebaseSearch",
+		labelKey: "settings:autoApprove.codebaseSearch.label",
+		descriptionKey: "settings:autoApprove.codebaseSearch.description",
+		icon: "search",
+		testId: "always-allow-codebase-search-toggle",
 	},
 }
 
