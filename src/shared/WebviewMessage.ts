@@ -244,6 +244,11 @@ export interface WebviewMessage {
 		codebaseIndexEmbedderModelId: string
 		codebaseIndexEmbedderModelDimension?: number // Generic dimension for all providers
 		codebaseIndexOpenAiCompatibleBaseUrl?: string
+		// OpenAI Compatible auth type: "api-key" (default) or "azure-entra" for Azure AD/MSAL authentication
+		codebaseIndexOpenAiCompatibleAuthType?: "api-key" | "azure-entra"
+		// Azure Entra ID (Azure AD) settings for OpenAI-compatible provider
+		codebaseIndexOpenAiCompatibleAzureTenantId?: string
+		codebaseIndexOpenAiCompatibleAzureClientId?: string
 		codebaseIndexBedrockRegion?: string
 		codebaseIndexBedrockProfile?: string
 		codebaseIndexSearchMaxResults?: number

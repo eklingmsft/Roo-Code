@@ -12,7 +12,6 @@ export function isReadOnlyToolAction(tool: ClineSayTool): boolean {
 		"listFilesRecursive",
 		"listCodeDefinitionNames",
 		"searchFiles",
-		"codebaseSearch",
 		"runSlashCommand",
 	].includes(tool.tool)
 }

@@ -943,9 +943,12 @@ describe("OpenAICompatibleEmbedder", () => {
 				data: [{ embedding: [0.1, 0.2] }],
 				usage: { prompt_tokens: 10, total_tokens: 15 },
 			})
-			embedder["embeddingsClient"].embeddings = {
-				create: mockCreate,
-			} as any
+			// embeddingsClient may be null for Azure Entra auth, so we need to check
+			if (embedder["embeddingsClient"]) {
+				embedder["embeddingsClient"].embeddings = {
+					create: mockCreate,
+				} as any
+			}
 
 			await embedder.createEmbeddings(["test"])
 

@@ -27,6 +27,7 @@ describe("AutoApproveToggle", () => {
 		alwaysAllowExecute: true,
 		alwaysAllowFollowupQuestions: false,
 		alwaysAllowUpdateTodoList: true,
+		alwaysAllowCodebaseSearch: false,
 		onToggle: mockOnToggle,
 	}
 

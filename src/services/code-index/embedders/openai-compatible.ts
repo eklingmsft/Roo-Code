@@ -9,7 +9,7 @@ import {
 import { getDefaultModelId, getModelQueryPrefix } from "../../../shared/embeddingModels"
 import { t } from "../../../i18n"
 import { withValidationErrorHandling, HttpError, formatEmbeddingError } from "../shared/validation-helpers"
-import { TelemetryEventName } from "@roo-code/types"
+import { TelemetryEventName, OpenAiCompatibleAuthType } from "@roo-code/types"
 import { TelemetryService } from "@roo-code/telemetry"
 import { Mutex } from "async-mutex"
 import { handleOpenAIError } from "../../../api/providers/utils/openai-error-handler"
@@ -28,17 +28,49 @@ interface OpenAIEmbeddingResponse {
 }
 
 /**
+ * Authentication options for OpenAI Compatible embedder
+ */
+export interface OpenAICompatibleAuthOptions {
+	authType: OpenAiCompatibleAuthType
+	// API Key authentication
+	apiKey?: string
+	// Azure Entra ID (Azure AD) authentication
+	azureTenantId?: string
+	azureClientId?: string
+}
+
+/**
  * OpenAI Compatible implementation of the embedder interface with batching and rate limiting.
  * This embedder allows using any OpenAI-compatible API endpoint by specifying a custom baseURL.
+ * Supports both API key authentication and Azure Entra ID (Azure AD) token-based authentication.
  */
 
+// Lazy import for @azure/identity to avoid issues if the module isn't available
+let azureIdentityModule: typeof import("@azure/identity") | null = null
+
+async function getAzureIdentityModule(): Promise<typeof import("@azure/identity")> {
+	if (!azureIdentityModule) {
+		try {
+			azureIdentityModule = await import("@azure/identity")
+		} catch (error) {
+			throw new Error(
+				`Failed to load @azure/identity module. Make sure the package is installed: ${error instanceof Error ? error.message : String(error)}`,
+			)
+		}
+	}
+	return azureIdentityModule
+}
+
 export class OpenAICompatibleEmbedder implements IEmbedder {
-	private embeddingsClient: OpenAI
+	private embeddingsClient: OpenAI | null = null
 	private readonly defaultModelId: string
 	private readonly baseUrl: string
-	private readonly apiKey: string
+	private readonly authOptions: OpenAICompatibleAuthOptions
 	private readonly isFullUrl: boolean
 	private readonly maxItemTokens: number
+	// Using 'any' for token credential to avoid static import of @azure/identity
+	private tokenCredential: any | null = null
+	private cachedToken: { token: string; expiresOnTimestamp: number } | null = null
 
 	// Global rate limiting state shared across all instances
 	private static globalRateLimitState = {
@@ -51,38 +83,182 @@ export class OpenAICompatibleEmbedder implements IEmbedder {
 	}
 
 	/**
-	 * Creates a new OpenAI Compatible embedder
+	 * Creates a new OpenAI Compatible embedder with API key authentication
 	 * @param baseUrl The base URL for the OpenAI-compatible API endpoint
 	 * @param apiKey The API key for authentication
 	 * @param modelId Optional model identifier (defaults to "text-embedding-3-small")
 	 * @param maxItemTokens Optional maximum tokens per item (defaults to MAX_ITEM_TOKENS)
 	 */
-	constructor(baseUrl: string, apiKey: string, modelId?: string, maxItemTokens?: number) {
+	constructor(baseUrl: string, apiKey: string, modelId?: string, maxItemTokens?: number)
+
+	/**
+	 * Creates a new OpenAI Compatible embedder with configurable authentication
+	 * @param baseUrl The base URL for the OpenAI-compatible API endpoint
+	 * @param authOptions Authentication options (API key or Azure Entra ID)
+	 * @param modelId Optional model identifier (defaults to "text-embedding-3-small")
+	 * @param maxItemTokens Optional maximum tokens per item (defaults to MAX_ITEM_TOKENS)
+	 */
+	constructor(baseUrl: string, authOptions: OpenAICompatibleAuthOptions, modelId?: string, maxItemTokens?: number)
+
+	constructor(
+		baseUrl: string,
+		authOrApiKey: string | OpenAICompatibleAuthOptions,
+		modelId?: string,
+		maxItemTokens?: number,
+	) {
 		if (!baseUrl) {
 			throw new Error(t("embeddings:validation.baseUrlRequired"))
 		}
-		if (!apiKey) {
-			throw new Error(t("embeddings:validation.apiKeyRequired"))
-		}
 
 		this.baseUrl = baseUrl
-		this.apiKey = apiKey
 
-		// Wrap OpenAI client creation to handle invalid API key characters
-		try {
-			this.embeddingsClient = new OpenAI({
-				baseURL: baseUrl,
-				apiKey: apiKey,
-			})
-		} catch (error) {
-			// Use the error handler to transform ByteString conversion errors
-			throw handleOpenAIError(error, "OpenAI Compatible")
+		// Handle both old API (string apiKey) and new API (auth options object)
+		if (typeof authOrApiKey === "string") {
+			// Legacy API key constructor
+			if (!authOrApiKey) {
+				throw new Error(t("embeddings:validation.apiKeyRequired"))
+			}
+			this.authOptions = {
+				authType: "api-key",
+				apiKey: authOrApiKey,
+			}
+		} else {
+			// New auth options constructor
+			this.authOptions = authOrApiKey
+
+			if (this.authOptions.authType === "api-key" && !this.authOptions.apiKey) {
+				throw new Error(t("embeddings:validation.apiKeyRequired"))
+			}
+
+			if (this.authOptions.authType === "azure-entra") {
+				if (!this.authOptions.azureTenantId) {
+					throw new Error(t("embeddings:validation.azureTenantIdRequired"))
+				}
+				if (!this.authOptions.azureClientId) {
+					throw new Error(t("embeddings:validation.azureClientIdRequired"))
+				}
+			}
 		}
+
+		// Initialize OpenAI client for API key auth
+		if (this.authOptions.authType === "api-key" && this.authOptions.apiKey) {
+			try {
+				this.embeddingsClient = new OpenAI({
+					baseURL: baseUrl,
+					apiKey: this.authOptions.apiKey,
+				})
+			} catch (error) {
+				// Use the error handler to transform ByteString conversion errors
+				throw handleOpenAIError(error, "OpenAI Compatible")
+			}
+		}
+		// For Azure Entra ID, credential initialization is done lazily in getAzureAccessToken()
 
 		this.defaultModelId = modelId || getDefaultModelId("openai-compatible")
 		// Cache the URL type check for performance
 		this.isFullUrl = this.isFullEndpointUrl(baseUrl)
 		this.maxItemTokens = maxItemTokens || MAX_ITEM_TOKENS
+	}
+
+	/**
+	 * Initializes the Azure Entra ID credential for token-based authentication.
+	 * This method is called lazily when the first token is needed.
+	 * Uses DefaultAzureCredential which tries multiple authentication methods:
+	 * - Environment variables
+	 * - Managed Identity (when running in Azure)
+	 * - Azure CLI (uses existing `az login` session)
+	 * - Azure PowerShell (uses existing PowerShell Azure context)
+	 * - Visual Studio Code Azure Account extension
+	 */
+	private async initializeAzureCredential(): Promise<void> {
+		if (this.authOptions.authType !== "azure-entra") {
+			return
+		}
+
+		const azureIdentity = await getAzureIdentityModule()
+
+		// Use DefaultAzureCredential which chains multiple credential types
+		// This will automatically use Azure CLI credentials if the user has run `az login`
+		// Or use other available credentials (Managed Identity, environment variables, etc.)
+		this.tokenCredential = new azureIdentity.DefaultAzureCredential({
+			tenantId: this.authOptions.azureTenantId,
+		})
+	}
+
+	/**
+	 * Gets a valid access token for Azure Entra ID authentication.
+	 * Caches the token and refreshes it when expired.
+	 */
+	private async getAzureAccessToken(): Promise<string> {
+		// Initialize credential lazily on first use
+		if (!this.tokenCredential) {
+			await this.initializeAzureCredential()
+		}
+
+		if (!this.tokenCredential) {
+			throw new Error(t("embeddings:validation.azureCredentialNotInitialized"))
+		}
+
+		// Check if we have a cached token that's still valid (with 5 minute buffer)
+		if (this.cachedToken && this.cachedToken.expiresOnTimestamp > Date.now() + 5 * 60 * 1000) {
+			return this.cachedToken.token
+		}
+
+		// Azure OpenAI scope for cognitive services
+		const scope = "https://cognitiveservices.azure.com/.default"
+
+		try {
+			const tokenResponse = await this.tokenCredential.getToken(scope)
+
+			if (!tokenResponse) {
+				throw new Error(t("embeddings:validation.azureTokenAcquisitionFailed"))
+			}
+
+			this.cachedToken = {
+				token: tokenResponse.token,
+				expiresOnTimestamp: tokenResponse.expiresOnTimestamp,
+			}
+
+			return this.cachedToken.token
+		} catch (error) {
+			TelemetryService.instance.captureEvent(TelemetryEventName.CODE_INDEX_ERROR, {
+				error: error instanceof Error ? error.message : String(error),
+				stack: error instanceof Error ? error.stack : undefined,
+				location: "OpenAICompatibleEmbedder:getAzureAccessToken",
+			})
+			throw error
+		}
+	}
+
+	/**
+	 * Gets the current API key or token for authentication.
+	 * For API key auth, returns the static API key.
+	 * For Azure Entra ID auth, returns a fresh access token.
+	 */
+	private async getAuthorizationToken(): Promise<string> {
+		if (this.authOptions.authType === "azure-entra") {
+			return this.getAzureAccessToken()
+		}
+
+		return this.authOptions.apiKey || ""
+	}
+
+	/**
+	 * Gets or creates an OpenAI client with current authentication.
+	 * For Azure Entra ID, this refreshes the token if needed.
+	 */
+	private async getOpenAIClient(): Promise<OpenAI> {
+		if (this.authOptions.authType === "api-key" && this.embeddingsClient) {
+			return this.embeddingsClient
+		}
+
+		// For Azure Entra ID, create a new client with fresh token
+		const token = await this.getAuthorizationToken()
+
+		return new OpenAI({
+			baseURL: this.baseUrl,
+			apiKey: token, // Azure OpenAI accepts the bearer token as the API key
+		})
 	}
 
 	/**
@@ -204,14 +380,16 @@ export class OpenAICompatibleEmbedder implements IEmbedder {
 		batchTexts: string[],
 		model: string,
 	): Promise<OpenAIEmbeddingResponse> {
+		const token = await this.getAuthorizationToken()
+
 		const response = await fetch(url, {
 			method: "POST",
 			headers: {
 				"Content-Type": "application/json",
 				// Azure OpenAI uses 'api-key' header, while OpenAI uses 'Authorization'
 				// We'll try 'api-key' first for Azure compatibility
-				"api-key": this.apiKey,
-				Authorization: `Bearer ${this.apiKey}`,
+				"api-key": token,
+				Authorization: `Bearer ${token}`,
 			},
 			body: JSON.stringify({
 				input: batchTexts,
@@ -272,7 +450,8 @@ export class OpenAICompatibleEmbedder implements IEmbedder {
 					response = await this.makeDirectEmbeddingRequest(this.baseUrl, batchTexts, model)
 				} else {
 					// Use OpenAI SDK for base URLs
-					response = (await this.embeddingsClient.embeddings.create({
+					const client = await this.getOpenAIClient()
+					response = (await client.embeddings.create({
 						input: batchTexts,
 						model: model,
 						// OpenAI package (as of v4.78.1) has a parsing issue that truncates embedding dimensions to 256
@@ -374,7 +553,8 @@ export class OpenAICompatibleEmbedder implements IEmbedder {
 					response = await this.makeDirectEmbeddingRequest(this.baseUrl, testTexts, modelToUse)
 				} else {
 					// Test using OpenAI SDK for base URLs
-					response = (await this.embeddingsClient.embeddings.create({
+					const client = await this.getOpenAIClient()
+					response = (await client.embeddings.create({
 						input: testTexts,
 						model: modelToUse,
 						encoding_format: "base64",

@@ -74,6 +74,11 @@ interface LocalCodeIndexSettings {
 	codebaseIndexBedrockRegion?: string
 	codebaseIndexBedrockProfile?: string
 
+	// OpenAI Compatible auth settings
+	codebaseIndexOpenAiCompatibleAuthType?: "api-key" | "azure-entra"
+	codebaseIndexOpenAiCompatibleAzureTenantId?: string
+	codebaseIndexOpenAiCompatibleAzureClientId?: string
+
 	// Secret settings (start empty, will be loaded separately)
 	codeIndexOpenAiKey?: string
 	codeIndexQdrantApiKey?: string
@@ -119,20 +124,57 @@ const createValidationSchema = (provider: EmbedderProvider, t: any) => {
 					.optional(),
 			})
 
-		case "openai-compatible":
-			return baseSchema.extend({
+		case "openai-compatible": {
+			// Base schema for openai-compatible provider
+			// Include all possible fields so TypeScript knows about them in the refinement
+			const openAiCompatibleBase = baseSchema.extend({
 				codebaseIndexOpenAiCompatibleBaseUrl: z
 					.string()
 					.min(1, t("settings:codeIndex.validation.baseUrlRequired"))
 					.url(t("settings:codeIndex.validation.invalidBaseUrl")),
-				codebaseIndexOpenAiCompatibleApiKey: z
-					.string()
-					.min(1, t("settings:codeIndex.validation.apiKeyRequired")),
 				codebaseIndexEmbedderModelId: z.string().min(1, t("settings:codeIndex.validation.modelIdRequired")),
 				codebaseIndexEmbedderModelDimension: z
 					.number()
 					.min(1, t("settings:codeIndex.validation.modelDimensionRequired")),
+				codebaseIndexOpenAiCompatibleAuthType: z.enum(["api-key", "azure-entra"]).optional(),
+				// Optional fields that are conditionally required based on auth type
+				codebaseIndexOpenAiCompatibleApiKey: z.string().optional(),
+				codebaseIndexOpenAiCompatibleAzureTenantId: z.string().optional(),
+				codebaseIndexOpenAiCompatibleAzureClientId: z.string().optional(),
 			})
+
+			// Use refinement to validate based on auth type
+			return openAiCompatibleBase.superRefine((data, ctx) => {
+				const authType = data.codebaseIndexOpenAiCompatibleAuthType || "api-key"
+
+				if (authType === "api-key") {
+					// API key is required for api-key auth type
+					if (!data.codebaseIndexOpenAiCompatibleApiKey) {
+						ctx.addIssue({
+							code: z.ZodIssueCode.custom,
+							message: t("settings:codeIndex.validation.apiKeyRequired"),
+							path: ["codebaseIndexOpenAiCompatibleApiKey"],
+						})
+					}
+				} else if (authType === "azure-entra") {
+					// Azure Entra ID requires tenant ID and client ID
+					if (!data.codebaseIndexOpenAiCompatibleAzureTenantId) {
+						ctx.addIssue({
+							code: z.ZodIssueCode.custom,
+							message: t("settings:codeIndex.validation.azureTenantIdRequired"),
+							path: ["codebaseIndexOpenAiCompatibleAzureTenantId"],
+						})
+					}
+					if (!data.codebaseIndexOpenAiCompatibleAzureClientId) {
+						ctx.addIssue({
+							code: z.ZodIssueCode.custom,
+							message: t("settings:codeIndex.validation.azureClientIdRequired"),
+							path: ["codebaseIndexOpenAiCompatibleAzureClientId"],
+						})
+					}
+				}
+			})
+		}
 
 		case "gemini":
 			return baseSchema.extend({
@@ -219,6 +261,9 @@ export const CodeIndexPopover: React.FC<CodeIndexPopoverProps> = ({
 		codebaseIndexSearchMinScore: CODEBASE_INDEX_DEFAULTS.DEFAULT_SEARCH_MIN_SCORE,
 		codebaseIndexBedrockRegion: "",
 		codebaseIndexBedrockProfile: "",
+		codebaseIndexOpenAiCompatibleAuthType: "api-key",
+		codebaseIndexOpenAiCompatibleAzureTenantId: "",
+		codebaseIndexOpenAiCompatibleAzureClientId: "",
 		codeIndexOpenAiKey: "",
 		codeIndexQdrantApiKey: "",
 		codebaseIndexOpenAiCompatibleBaseUrl: "",
@@ -258,6 +303,12 @@ export const CodeIndexPopover: React.FC<CodeIndexPopoverProps> = ({
 					codebaseIndexConfig.codebaseIndexSearchMinScore ?? CODEBASE_INDEX_DEFAULTS.DEFAULT_SEARCH_MIN_SCORE,
 				codebaseIndexBedrockRegion: codebaseIndexConfig.codebaseIndexBedrockRegion || "",
 				codebaseIndexBedrockProfile: codebaseIndexConfig.codebaseIndexBedrockProfile || "",
+				codebaseIndexOpenAiCompatibleAuthType:
+					codebaseIndexConfig.codebaseIndexOpenAiCompatibleAuthType || "api-key",
+				codebaseIndexOpenAiCompatibleAzureTenantId:
+					codebaseIndexConfig.codebaseIndexOpenAiCompatibleAzureTenantId || "",
+				codebaseIndexOpenAiCompatibleAzureClientId:
+					codebaseIndexConfig.codebaseIndexOpenAiCompatibleAzureClientId || "",
 				codeIndexOpenAiKey: "",
 				codeIndexQdrantApiKey: "",
 				codebaseIndexOpenAiCompatibleBaseUrl: codebaseIndexConfig.codebaseIndexOpenAiCompatibleBaseUrl || "",
@@ -947,33 +998,149 @@ export const CodeIndexPopover: React.FC<CodeIndexPopoverProps> = ({
 												)}
 											</div>
 
+											{/* Authentication Type Selection */}
 											<div className="space-y-2">
-												<label className="text-sm font-medium">
-													{t("settings:codeIndex.openAiCompatibleApiKeyLabel")}
-												</label>
-												<VSCodeTextField
-													type="password"
-													value={currentSettings.codebaseIndexOpenAiCompatibleApiKey || ""}
-													onInput={(e: any) =>
-														updateSetting(
-															"codebaseIndexOpenAiCompatibleApiKey",
-															e.target.value,
-														)
+												<div className="flex items-center gap-2">
+													<label className="text-sm font-medium">
+														{t("settings:codeIndex.openAiCompatibleAuthTypeLabel")}
+													</label>
+													<StandardTooltip
+														content={t(
+															"settings:codeIndex.openAiCompatibleAuthTypeDescription",
+														)}>
+														<span className="codicon codicon-info text-xs text-vscode-descriptionForeground cursor-help" />
+													</StandardTooltip>
+												</div>
+												<Select
+													value={
+														currentSettings.codebaseIndexOpenAiCompatibleAuthType ||
+														"api-key"
 													}
-													placeholder={t(
-														"settings:codeIndex.openAiCompatibleApiKeyPlaceholder",
-													)}
-													className={cn("w-full", {
-														"border-red-500":
-															formErrors.codebaseIndexOpenAiCompatibleApiKey,
-													})}
-												/>
-												{formErrors.codebaseIndexOpenAiCompatibleApiKey && (
-													<p className="text-xs text-vscode-errorForeground mt-1 mb-0">
-														{formErrors.codebaseIndexOpenAiCompatibleApiKey}
-													</p>
-												)}
+													onValueChange={(value: "api-key" | "azure-entra") =>
+														updateSetting("codebaseIndexOpenAiCompatibleAuthType", value)
+													}>
+													<SelectTrigger className="w-full">
+														<SelectValue />
+													</SelectTrigger>
+													<SelectContent>
+														<SelectItem value="api-key">
+															{t("settings:codeIndex.authTypeApiKey")}
+														</SelectItem>
+														<SelectItem value="azure-entra">
+															{t("settings:codeIndex.authTypeAzureEntra")}
+														</SelectItem>
+													</SelectContent>
+												</Select>
 											</div>
+
+											{/* API Key Auth Fields */}
+											{(currentSettings.codebaseIndexOpenAiCompatibleAuthType || "api-key") ===
+												"api-key" && (
+												<div className="space-y-2">
+													<label className="text-sm font-medium">
+														{t("settings:codeIndex.openAiCompatibleApiKeyLabel")}
+													</label>
+													<VSCodeTextField
+														type="password"
+														value={
+															currentSettings.codebaseIndexOpenAiCompatibleApiKey || ""
+														}
+														onInput={(e: any) =>
+															updateSetting(
+																"codebaseIndexOpenAiCompatibleApiKey",
+																e.target.value,
+															)
+														}
+														placeholder={t(
+															"settings:codeIndex.openAiCompatibleApiKeyPlaceholder",
+														)}
+														className={cn("w-full", {
+															"border-red-500":
+																formErrors.codebaseIndexOpenAiCompatibleApiKey,
+														})}
+													/>
+													{formErrors.codebaseIndexOpenAiCompatibleApiKey && (
+														<p className="text-xs text-vscode-errorForeground mt-1 mb-0">
+															{formErrors.codebaseIndexOpenAiCompatibleApiKey}
+														</p>
+													)}
+												</div>
+											)}
+
+											{/* Azure Entra ID Auth Fields */}
+											{currentSettings.codebaseIndexOpenAiCompatibleAuthType ===
+												"azure-entra" && (
+												<>
+													<div className="p-3 bg-vscode-textBlockQuote-background rounded-md mb-2">
+														<p className="text-xs text-vscode-descriptionForeground m-0">
+															{t("settings:codeIndex.azureEntraDescription")}
+														</p>
+													</div>
+
+													<div className="space-y-2">
+														<label className="text-sm font-medium">
+															{t("settings:codeIndex.azureTenantIdLabel")}
+														</label>
+														<VSCodeTextField
+															value={
+																currentSettings.codebaseIndexOpenAiCompatibleAzureTenantId ||
+																""
+															}
+															onInput={(e: any) =>
+																updateSetting(
+																	"codebaseIndexOpenAiCompatibleAzureTenantId",
+																	e.target.value,
+																)
+															}
+															placeholder={t(
+																"settings:codeIndex.azureTenantIdPlaceholder",
+															)}
+															className={cn("w-full", {
+																"border-red-500":
+																	formErrors.codebaseIndexOpenAiCompatibleAzureTenantId,
+															})}
+														/>
+														{formErrors.codebaseIndexOpenAiCompatibleAzureTenantId && (
+															<p className="text-xs text-vscode-errorForeground mt-1 mb-0">
+																{formErrors.codebaseIndexOpenAiCompatibleAzureTenantId}
+															</p>
+														)}
+													</div>
+
+													<div className="space-y-2">
+														<label className="text-sm font-medium">
+															{t("settings:codeIndex.azureClientIdLabel")}
+														</label>
+														<VSCodeTextField
+															value={
+																currentSettings.codebaseIndexOpenAiCompatibleAzureClientId ||
+																""
+															}
+															onInput={(e: any) =>
+																updateSetting(
+																	"codebaseIndexOpenAiCompatibleAzureClientId",
+																	e.target.value,
+																)
+															}
+															placeholder={t(
+																"settings:codeIndex.azureClientIdPlaceholder",
+															)}
+															className={cn("w-full", {
+																"border-red-500":
+																	formErrors.codebaseIndexOpenAiCompatibleAzureClientId,
+															})}
+														/>
+														{formErrors.codebaseIndexOpenAiCompatibleAzureClientId && (
+															<p className="text-xs text-vscode-errorForeground mt-1 mb-0">
+																{formErrors.codebaseIndexOpenAiCompatibleAzureClientId}
+															</p>
+														)}
+														<p className="text-xs text-vscode-descriptionForeground mt-1 mb-0">
+															{t("settings:codeIndex.azureClientIdDescription")}
+														</p>
+													</div>
+												</>
+											)}
 
 											<div className="space-y-2">
 												<label className="text-sm font-medium">

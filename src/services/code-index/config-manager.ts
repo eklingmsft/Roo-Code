@@ -1,9 +1,10 @@
 import { ApiHandlerOptions } from "../../shared/api"
 import { ContextProxy } from "../../core/config/ContextProxy"
 import { EmbedderProvider } from "./interfaces/manager"
-import { CodeIndexConfig, PreviousConfigSnapshot } from "./interfaces/config"
+import { CodeIndexConfig, PreviousConfigSnapshot, OpenAiCompatibleOptions } from "./interfaces/config"
 import { DEFAULT_SEARCH_MIN_SCORE, DEFAULT_MAX_SEARCH_RESULTS } from "./constants"
 import { getDefaultModelId, getModelDimension, getModelScoreThreshold } from "../../shared/embeddingModels"
+import { OpenAiCompatibleAuthType } from "@roo-code/types"
 
 /**
  * Manages configuration state and validation for the code indexing feature.
@@ -16,7 +17,7 @@ export class CodeIndexConfigManager {
 	private modelDimension?: number
 	private openAiOptions?: ApiHandlerOptions
 	private ollamaOptions?: ApiHandlerOptions
-	private openAiCompatibleOptions?: { baseUrl: string; apiKey: string }
+	private openAiCompatibleOptions?: OpenAiCompatibleOptions
 	private geminiOptions?: { apiKey: string }
 	private mistralOptions?: { apiKey: string }
 	private vercelAiGatewayOptions?: { apiKey: string }
@@ -72,6 +73,10 @@ export class CodeIndexConfigManager {
 		// Fix: Read OpenAI Compatible settings from the correct location within codebaseIndexConfig
 		const openAiCompatibleBaseUrl = codebaseIndexConfig.codebaseIndexOpenAiCompatibleBaseUrl ?? ""
 		const openAiCompatibleApiKey = this.contextProxy?.getSecret("codebaseIndexOpenAiCompatibleApiKey") ?? ""
+		const openAiCompatibleAuthType: OpenAiCompatibleAuthType =
+			codebaseIndexConfig.codebaseIndexOpenAiCompatibleAuthType ?? "api-key"
+		const openAiCompatibleAzureTenantId = codebaseIndexConfig.codebaseIndexOpenAiCompatibleAzureTenantId ?? ""
+		const openAiCompatibleAzureClientId = codebaseIndexConfig.codebaseIndexOpenAiCompatibleAzureClientId ?? ""
 		const geminiApiKey = this.contextProxy?.getSecret("codebaseIndexGeminiApiKey") ?? ""
 		const mistralApiKey = this.contextProxy?.getSecret("codebaseIndexMistralApiKey") ?? ""
 		const vercelAiGatewayApiKey = this.contextProxy?.getSecret("codebaseIndexVercelAiGatewayApiKey") ?? ""
@@ -130,13 +135,32 @@ export class CodeIndexConfigManager {
 			ollamaBaseUrl: codebaseIndexEmbedderBaseUrl,
 		}
 
-		this.openAiCompatibleOptions =
-			openAiCompatibleBaseUrl && openAiCompatibleApiKey
-				? {
-						baseUrl: openAiCompatibleBaseUrl,
-						apiKey: openAiCompatibleApiKey,
-					}
-				: undefined
+		// Set OpenAI Compatible options with support for API key or Azure Entra ID auth
+		if (openAiCompatibleBaseUrl) {
+			if (openAiCompatibleAuthType === "azure-entra") {
+				// Azure Entra ID auth - requires tenant ID and client ID
+				this.openAiCompatibleOptions =
+					openAiCompatibleAzureTenantId && openAiCompatibleAzureClientId
+						? {
+								baseUrl: openAiCompatibleBaseUrl,
+								authType: "azure-entra",
+								azureTenantId: openAiCompatibleAzureTenantId,
+								azureClientId: openAiCompatibleAzureClientId,
+							}
+						: undefined
+			} else {
+				// API key auth (default)
+				this.openAiCompatibleOptions = openAiCompatibleApiKey
+					? {
+							baseUrl: openAiCompatibleBaseUrl,
+							authType: "api-key",
+							apiKey: openAiCompatibleApiKey,
+						}
+					: undefined
+			}
+		} else {
+			this.openAiCompatibleOptions = undefined
+		}
 
 		this.geminiOptions = geminiApiKey ? { apiKey: geminiApiKey } : undefined
 		this.mistralOptions = mistralApiKey ? { apiKey: mistralApiKey } : undefined
@@ -162,7 +186,7 @@ export class CodeIndexConfigManager {
 			modelDimension?: number
 			openAiOptions?: ApiHandlerOptions
 			ollamaOptions?: ApiHandlerOptions
-			openAiCompatibleOptions?: { baseUrl: string; apiKey: string }
+			openAiCompatibleOptions?: OpenAiCompatibleOptions
 			geminiOptions?: { apiKey: string }
 			mistralOptions?: { apiKey: string }
 			vercelAiGatewayOptions?: { apiKey: string }
@@ -185,6 +209,9 @@ export class CodeIndexConfigManager {
 			ollamaBaseUrl: this.ollamaOptions?.ollamaBaseUrl ?? "",
 			openAiCompatibleBaseUrl: this.openAiCompatibleOptions?.baseUrl ?? "",
 			openAiCompatibleApiKey: this.openAiCompatibleOptions?.apiKey ?? "",
+			openAiCompatibleAuthType: this.openAiCompatibleOptions?.authType ?? "api-key",
+			openAiCompatibleAzureTenantId: this.openAiCompatibleOptions?.azureTenantId ?? "",
+			openAiCompatibleAzureClientId: this.openAiCompatibleOptions?.azureClientId ?? "",
 			geminiApiKey: this.geminiOptions?.apiKey ?? "",
 			mistralApiKey: this.mistralOptions?.apiKey ?? "",
 			vercelAiGatewayApiKey: this.vercelAiGatewayOptions?.apiKey ?? "",
@@ -242,10 +269,21 @@ export class CodeIndexConfigManager {
 			return !!(ollamaBaseUrl && qdrantUrl)
 		} else if (this.embedderProvider === "openai-compatible") {
 			const baseUrl = this.openAiCompatibleOptions?.baseUrl
-			const apiKey = this.openAiCompatibleOptions?.apiKey
 			const qdrantUrl = this.qdrantUrl
-			const isConfigured = !!(baseUrl && apiKey && qdrantUrl)
-			return isConfigured
+			const authType = this.openAiCompatibleOptions?.authType ?? "api-key"
+
+			if (authType === "azure-entra") {
+				// Azure Entra ID auth requires tenant ID and client ID
+				const tenantId = this.openAiCompatibleOptions?.azureTenantId
+				const clientId = this.openAiCompatibleOptions?.azureClientId
+				const isConfigured = !!(baseUrl && tenantId && clientId && qdrantUrl)
+				return isConfigured
+			} else {
+				// API key auth
+				const apiKey = this.openAiCompatibleOptions?.apiKey
+				const isConfigured = !!(baseUrl && apiKey && qdrantUrl)
+				return isConfigured
+			}
 		} else if (this.embedderProvider === "gemini") {
 			const apiKey = this.geminiOptions?.apiKey
 			const qdrantUrl = this.qdrantUrl
@@ -303,6 +341,9 @@ export class CodeIndexConfigManager {
 		const prevOllamaBaseUrl = prev?.ollamaBaseUrl ?? ""
 		const prevOpenAiCompatibleBaseUrl = prev?.openAiCompatibleBaseUrl ?? ""
 		const prevOpenAiCompatibleApiKey = prev?.openAiCompatibleApiKey ?? ""
+		const prevOpenAiCompatibleAuthType = prev?.openAiCompatibleAuthType ?? "api-key"
+		const prevOpenAiCompatibleAzureTenantId = prev?.openAiCompatibleAzureTenantId ?? ""
+		const prevOpenAiCompatibleAzureClientId = prev?.openAiCompatibleAzureClientId ?? ""
 		const prevModelDimension = prev?.modelDimension
 		const prevGeminiApiKey = prev?.geminiApiKey ?? ""
 		const prevMistralApiKey = prev?.mistralApiKey ?? ""
@@ -345,6 +386,9 @@ export class CodeIndexConfigManager {
 		const currentOllamaBaseUrl = this.ollamaOptions?.ollamaBaseUrl ?? ""
 		const currentOpenAiCompatibleBaseUrl = this.openAiCompatibleOptions?.baseUrl ?? ""
 		const currentOpenAiCompatibleApiKey = this.openAiCompatibleOptions?.apiKey ?? ""
+		const currentOpenAiCompatibleAuthType = this.openAiCompatibleOptions?.authType ?? "api-key"
+		const currentOpenAiCompatibleAzureTenantId = this.openAiCompatibleOptions?.azureTenantId ?? ""
+		const currentOpenAiCompatibleAzureClientId = this.openAiCompatibleOptions?.azureClientId ?? ""
 		const currentModelDimension = this.modelDimension
 		const currentGeminiApiKey = this.geminiOptions?.apiKey ?? ""
 		const currentMistralApiKey = this.mistralOptions?.apiKey ?? ""
@@ -366,7 +410,10 @@ export class CodeIndexConfigManager {
 
 		if (
 			prevOpenAiCompatibleBaseUrl !== currentOpenAiCompatibleBaseUrl ||
-			prevOpenAiCompatibleApiKey !== currentOpenAiCompatibleApiKey
+			prevOpenAiCompatibleApiKey !== currentOpenAiCompatibleApiKey ||
+			prevOpenAiCompatibleAuthType !== currentOpenAiCompatibleAuthType ||
+			prevOpenAiCompatibleAzureTenantId !== currentOpenAiCompatibleAzureTenantId ||
+			prevOpenAiCompatibleAzureClientId !== currentOpenAiCompatibleAzureClientId
 		) {
 			return true
 		}

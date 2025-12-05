@@ -190,6 +190,7 @@ describe("SettingsView - Unsaved Changes Detection", () => {
 		profileThresholds: {},
 		alwaysAllowFollowupQuestions: false,
 		alwaysAllowUpdateTodoList: false,
+		alwaysAllowCodebaseSearch: false,
 		followupAutoApproveTimeoutMs: undefined,
 		includeDiagnosticMessages: false,
 		maxDiagnosticMessages: 50,
